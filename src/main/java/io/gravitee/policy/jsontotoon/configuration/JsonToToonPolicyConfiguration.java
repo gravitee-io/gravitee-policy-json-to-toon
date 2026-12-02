@@ -28,6 +28,11 @@ import lombok.Setter;
 @NoArgsConstructor
 public class JsonToToonPolicyConfiguration implements PolicyConfiguration {
 
+    /**
+     * Upper bound of {@link #maxNestingDepth}, also enforced by the schema.
+     */
+    public static final int MAX_NESTING_DEPTH_LIMIT = 512;
+
     private Conversion conversion = Conversion.NONE;
 
     // Common Options
@@ -44,6 +49,14 @@ public class JsonToToonPolicyConfiguration implements PolicyConfiguration {
     private PathExpansion expandPaths = PathExpansion.SAFE;
     private boolean prettyPrint = false;
     private int maxNestingDepth = 256;
+
+    /**
+     * The configured depth, brought back into {@code [1, MAX_NESTING_DEPTH_LIMIT]} for API definitions that
+     * bypass the schema validation.
+     */
+    public int getMaxNestingDepth() {
+        return Math.clamp(maxNestingDepth, 1, MAX_NESTING_DEPTH_LIMIT);
+    }
 
     public enum Conversion {
         JSON_TO_TOON,

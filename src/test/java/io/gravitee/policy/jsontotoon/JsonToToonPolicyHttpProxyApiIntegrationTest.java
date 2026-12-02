@@ -273,14 +273,114 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
             .assertNoErrors();
     }
 
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
+    void should_convert_toon_response_with_dotted_keys_at_configured_max_nesting_depth(HttpClient httpClient) {
+        assertToonResponseConverted(httpClient, "/http-proxy-api-max-depth", dottedToon(10));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
+    void should_return_500_when_toon_response_with_dotted_keys_exceeds_configured_max_nesting_depth(HttpClient httpClient) {
+        assertToonResponseRejected(httpClient, "/http-proxy-api-max-depth", dottedToon(11));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
+    void should_return_500_when_indentation_and_dotted_keys_together_exceed_configured_max_nesting_depth(HttpClient httpClient) {
+        // 5 levels of indentation, then 6 more levels from the dotted key
+        var toon = nestedToon(5) + "  ".repeat(5) + "a.b.c.d.e.f.g: 1\n";
+
+        assertToonResponseRejected(httpClient, "/http-proxy-api-max-depth", toon);
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-indent.json" })
+    void should_convert_toon_response_at_configured_max_nesting_depth_with_indent_4(HttpClient httpClient) {
+        assertToonResponseConverted(httpClient, "/http-proxy-api-indent", nestedToon(10, 4));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-indent.json" })
+    void should_return_500_when_toon_response_exceeds_configured_max_nesting_depth_with_indent_4(HttpClient httpClient) {
+        assertToonResponseRejected(httpClient, "/http-proxy-api-indent", nestedToon(11, 4));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
+    void should_convert_toon_response_with_whitespace_only_lines_deeper_than_max_nesting_depth(HttpClient httpClient) {
+        var deepWhitespace = "  ".repeat(20);
+        var toon = "first:\n  value: 1\n" + deepWhitespace + "\nsecond: 2\n" + deepWhitespace + "\n";
+
+        assertToonResponseConverted(httpClient, "/http-proxy-api-max-depth", toon);
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
+    void should_return_500_when_toon_response_has_a_tab_in_indentation(HttpClient httpClient) {
+        // strict mode (the default) rejects tabs in indentation, whatever the depth they would hide
+        var toon = "key:\n  \t" + "  ".repeat(20) + "value: 1\n";
+
+        assertToonResponseRejected(httpClient, "/http-proxy-api-max-depth", toon);
+    }
+
+    private void assertToonResponseConverted(HttpClient httpClient, String path, String toon) {
+        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(toon)));
+
+        httpClient
+            .rxRequest(HttpMethod.POST, path)
+            .flatMap(request -> request.rxSend(Buffer.buffer("{\"hello\":\"world\"}")))
+            .test()
+            .awaitDone(30, TimeUnit.SECONDS)
+            .assertValue(response -> {
+                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.OK_200);
+                return true;
+            })
+            .assertNoErrors();
+    }
+
+    private void assertToonResponseRejected(HttpClient httpClient, String path, String toon) {
+        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(toon)));
+
+        httpClient
+            .rxRequest(HttpMethod.POST, path)
+            .flatMap(request -> request.rxSend(Buffer.buffer("{\"hello\":\"world\"}")))
+            .flatMap(response -> {
+                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.INTERNAL_SERVER_ERROR_500);
+                return response.body();
+            })
+            .test()
+            .awaitDone(30, TimeUnit.SECONDS)
+            .assertValue(body -> {
+                assertThat(body.toString()).as("response body").contains("Unable to perform conversion");
+                return true;
+            })
+            .assertNoErrors();
+    }
+
     /**
      * Builds a TOON document whose deepest line is indented by {@code depth} levels.
      */
     private static String nestedToon(int depth) {
+        return nestedToon(depth, 2);
+    }
+
+    /**
+     * Builds a TOON document whose deepest line is indented by {@code depth} levels of {@code indent} spaces.
+     */
+    private static String nestedToon(int depth, int indent) {
         var toon = new StringBuilder();
         for (int level = 0; level < depth; level++) {
-            toon.append("  ".repeat(level)).append("key:\n");
+            toon.append(" ".repeat(level * indent)).append("key:\n");
         }
-        return toon.append("  ".repeat(depth)).append("value: 1\n").toString();
+        return toon.append(" ".repeat(depth * indent)).append("value: 1\n").toString();
+    }
+
+    /**
+     * Builds a single unindented TOON line whose dotted key expands into {@code depth} nested objects below the root,
+     * the same nesting as {@link #nestedToon(int)}.
+     */
+    private static String dottedToon(int depth) {
+        return "key.".repeat(depth) + "value: 1\n";
     }
 }
