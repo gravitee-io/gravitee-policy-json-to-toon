@@ -128,7 +128,6 @@ public class JsonToToonPolicy implements HttpPolicy {
             EncodeOptions options = new EncodeOptions(
                 configuration.getIndent(),
                 configuration.getDelimiter(),
-                configuration.isLengthMarker(),
                 configuration.getFlatten(),
                 configuration.getFlattenDepth()
             );
@@ -139,7 +138,10 @@ public class JsonToToonPolicy implements HttpPolicy {
                 configuration.getIndent(),
                 configuration.getDelimiter(),
                 configuration.isStrict(),
-                configuration.getExpandPaths()
+                configuration.getExpandPaths(),
+                configuration.getMaxNestingDepth(),
+                DecodeOptions.DEFAULT_MAX_ARRAY_SIZE,
+                DecodeOptions.DEFAULT_MAX_STRING_LENGTH
             );
             checkNestingDepth(content, options.indent(), configuration.getMaxNestingDepth());
             Object decoded = JToon.decode(content, options);
@@ -188,9 +190,11 @@ public class JsonToToonPolicy implements HttpPolicy {
     }
 
     /**
-     * Rejects a TOON document whose indentation goes deeper than {@code maxDepth} levels. The TOON decoder
-     * recurses once per indentation level without any limit of its own, so deeper documents could exhaust
-     * the thread stack.
+     * Rejects a TOON document whose indentation goes deeper than {@code maxDepth} levels, before the decoder
+     * sees it.
+     * {@link DecodeOptions#maxDepth()} does not replace this check: jtoon only counts object nesting, in its
+     * {@code ObjectDecoder}, so arrays and list items recurse without being counted, and a deep enough list
+     * exhausts the thread stack during the decode. Indentation bounds them, one level per nesting step.
      * The level of a line is computed like the decoder does: leading spaces divided by the indent size.
      * Blank lines are ignored, as the decoder gives them level 0.
      */

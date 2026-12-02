@@ -2,5 +2,9 @@
 rows:
     - data:
           plugin: "1.x"
-          apim: "4.10.x to latest"
+          apim: "4.10.x to 4.14.x"
           java: 21
+    - data:
+          plugin: "2.x"
+          apim: "4.15.x to latest"
+          java: 25

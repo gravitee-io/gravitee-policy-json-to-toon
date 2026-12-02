@@ -48,6 +48,10 @@ When converting from TOON to JSON, you can control how the data is parsed and fo
 
 A TOON document nested deeper than `maxNestingDepth` levels (256 by default, which is also the maximum) is rejected with a `JSON_TO_TOON_ERROR` error. The limit applies both to the indentation of the document and to the nesting of the decoded value, so the dotted keys that `expandPaths` turns into nested objects count too. Every object and every array counts as one level.
 
+Arrays of more than 10,000,000 elements and strings of more than 10,000,000 characters are rejected with the same error.
+
+The `[#N]` length marker that version 1.x of this policy produced is no longer part of the TOON specification: a document that uses it is rejected whatever `strict` is set to. `lengthMarker` is kept in the configuration so that existing API definitions still validate, but it is ignored — the encoder always writes `[N]`.
+
 
 
 

@@ -31,10 +31,11 @@
                     "default": "COMMA"
                 },
                 "lengthMarker": {
-                    "title": "Length Marker",
-                    "description": "Include length markers in TOON encoding",
+                    "title": "Length Marker (deprecated)",
+                    "description": "Deprecated and ignored: the TOON specification no longer defines length markers",
                     "type": "boolean",
-                    "default": false
+                    "default": false,
+                    "deprecated": true
                 },
                 "flatten": {
                     "title": "Flattening",

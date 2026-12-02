@@ -41,7 +41,13 @@ public class JsonToToonPolicyConfiguration implements PolicyConfiguration {
     private Delimiter delimiter = Delimiter.COMMA;
 
     // Encode Specific
+    /**
+     * @deprecated ignored: the TOON specification no longer defines the {@code [#N]} length marker.
+     * Kept so that existing API definitions still validate.
+     */
+    @Deprecated(since = "2.0.0", forRemoval = true)
     private boolean lengthMarker = false;
+
     private KeyFolding flatten = KeyFolding.SAFE;
     private int flattenDepth = 1;
 

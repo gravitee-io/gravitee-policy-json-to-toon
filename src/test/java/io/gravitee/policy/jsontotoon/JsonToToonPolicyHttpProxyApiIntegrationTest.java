@@ -34,8 +34,8 @@ import io.gravitee.plugin.endpoint.http.proxy.HttpProxyEndpointConnectorFactory;
 import io.gravitee.plugin.entrypoint.EntrypointConnectorPlugin;
 import io.gravitee.plugin.entrypoint.http.proxy.HttpProxyEntrypointConnectorFactory;
 import io.gravitee.policy.jsontotoon.configuration.JsonToToonPolicyConfiguration;
+import io.vertx.core.buffer.Buffer;
 import io.vertx.core.http.HttpMethod;
-import io.vertx.rxjava3.core.buffer.Buffer;
 import io.vertx.rxjava3.core.http.HttpClient;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -180,7 +180,7 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
 
     @Test
     @DeployApi({ "/apis/v4/http-proxy-api-length-marker.json" })
-    void should_prefix_array_length_with_marker(HttpClient httpClient) throws Exception {
+    void should_ignore_deprecated_length_marker(HttpClient httpClient) throws Exception {
         wiremock.stubFor(post("/endpoint").willReturn(ok().withBody("hello: world")));
 
         httpClient
@@ -194,7 +194,21 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
             })
             .assertNoErrors();
 
-        wiremock.verify(1, postRequestedFor(urlPathEqualTo("/endpoint")).withRequestBody(equalTo("tags[#2]: a,b")));
+        wiremock.verify(1, postRequestedFor(urlPathEqualTo("/endpoint")).withRequestBody(equalTo("tags[2]: a,b")));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api.json" })
+    void should_return_500_when_toon_response_uses_length_marker_in_strict_mode(HttpClient httpClient) {
+        assertToonResponseRejected(httpClient, "/http-proxy-api", "tags[#2]: a,b");
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-lenient.json" })
+    void should_return_500_when_toon_response_uses_length_marker_in_lenient_mode(HttpClient httpClient) {
+        // jtoon 3 refuses the [#N] header whatever strict is set to, so a 1.x backend gets an error, never a
+        // silently different JSON shape
+        assertToonResponseRejected(httpClient, "/http-proxy-api-lenient", "tags[#2]: a,b");
     }
 
     @Test
