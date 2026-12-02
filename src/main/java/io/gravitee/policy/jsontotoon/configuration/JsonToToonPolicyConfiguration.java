@@ -43,6 +43,7 @@ public class JsonToToonPolicyConfiguration implements PolicyConfiguration {
     private boolean strict = true;
     private PathExpansion expandPaths = PathExpansion.SAFE;
     private boolean prettyPrint = false;
+    private int maxNestingDepth = 256;
 
     public enum Conversion {
         JSON_TO_TOON,

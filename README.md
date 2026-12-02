@@ -53,7 +53,7 @@ When converting from TOON to JSON, you can control how the data is parsed and fo
 }
 ```
 
-A TOON document nested deeper than 256 indentation levels is rejected with a `JSON_TO_TOON_ERROR` error.
+A TOON document nested deeper than `maxNestingDepth` indentation levels (256 by default) is rejected with a `JSON_TO_TOON_ERROR` error.
 
 
 
@@ -121,6 +121,7 @@ Strikethrough text indicates that a version is deprecated.
 | Delimiter<br>`delimiter`| enum (string)| ✅| `COMMA`| Delimiter for TOON format<br>Values: `COMMA` `TAB` `PIPE`|
 | Expand Paths<br>`expandPaths`| enum (string)|  | `SAFE`| Path expansion strategy during decoding<br>Values: `SAFE` `OFF`|
 | Indentation<br>`indent`| integer| ✅| `2`| Number of spaces for indentation|
+| Max Nesting Depth<br>`maxNestingDepth`| integer<br>`[1, 512]`|  | `256`| Maximum nesting depth of the TOON document, deeper documents are rejected|
 | Pretty Print JSON<br>`prettyPrint`| boolean|  | | Enable pretty printing for TOON to JSON conversion|
 | Strict Mode<br>`strict`| boolean|  | `true`| Enable strict mode for TOON decoding|
 
