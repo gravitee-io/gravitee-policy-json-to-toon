@@ -44,6 +44,8 @@ When converting from TOON to JSON, you can control how the data is parsed and fo
 }
 ```
 
+A TOON document nested deeper than 256 indentation levels is rejected with a `JSON_TO_TOON_ERROR` error.
+
 
 
 

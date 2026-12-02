@@ -38,6 +38,7 @@ import io.vertx.core.http.HttpMethod;
 import io.vertx.rxjava3.core.buffer.Buffer;
 import io.vertx.rxjava3.core.http.HttpClient;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 @GatewayTest
@@ -175,5 +176,73 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
 
         // Verify that the request never reached the backend
         wiremock.verify(0, postRequestedFor(urlPathEqualTo("/endpoint")));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-length-marker.json" })
+    void should_prefix_array_length_with_marker(HttpClient httpClient) throws Exception {
+        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody("hello: world")));
+
+        httpClient
+            .rxRequest(HttpMethod.POST, "/http-proxy-api-length-marker")
+            .flatMap(request -> request.rxSend(Buffer.buffer("{\"tags\":[\"a\",\"b\"]}")))
+            .test()
+            .awaitCount(1)
+            .assertValue(response -> {
+                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.OK_200);
+                return true;
+            })
+            .assertNoErrors();
+
+        wiremock.verify(1, postRequestedFor(urlPathEqualTo("/endpoint")).withRequestBody(equalTo("tags[#2]: a,b")));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api.json" })
+    void should_convert_toon_response_at_max_nesting_depth(HttpClient httpClient) throws Exception {
+        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(nestedToon(256))));
+
+        httpClient
+            .rxRequest(HttpMethod.POST, "/http-proxy-api")
+            .flatMap(request -> request.rxSend(Buffer.buffer("{\"hello\":\"world\"}")))
+            .test()
+            .awaitDone(30, TimeUnit.SECONDS)
+            .assertValue(response -> {
+                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.OK_200);
+                return true;
+            })
+            .assertNoErrors();
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api.json" })
+    void should_return_500_when_toon_response_exceeds_max_nesting_depth(HttpClient httpClient) throws Exception {
+        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(nestedToon(257))));
+
+        httpClient
+            .rxRequest(HttpMethod.POST, "/http-proxy-api")
+            .flatMap(request -> request.rxSend(Buffer.buffer("{\"hello\":\"world\"}")))
+            .flatMap(response -> {
+                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.INTERNAL_SERVER_ERROR_500);
+                return response.body();
+            })
+            .test()
+            .awaitDone(30, TimeUnit.SECONDS)
+            .assertValue(body -> {
+                assertThat(body.toString()).as("response body").contains("Unable to perform conversion");
+                return true;
+            })
+            .assertNoErrors();
+    }
+
+    /**
+     * Builds a TOON document whose deepest line is indented by {@code depth} levels.
+     */
+    private static String nestedToon(int depth) {
+        var toon = new StringBuilder();
+        for (int level = 0; level < depth; level++) {
+            toon.append("  ".repeat(level)).append("key:\n");
+        }
+        return toon.append("  ".repeat(depth)).append("value: 1\n").toString();
     }
 }
