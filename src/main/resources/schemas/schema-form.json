@@ -90,6 +90,14 @@
                     "description": "Enable pretty printing for TOON to JSON conversion",
                     "type": "boolean",
                     "default": false
+                },
+                "maxNestingDepth": {
+                    "title": "Max Nesting Depth",
+                    "description": "Maximum nesting depth of the TOON document, deeper documents are rejected",
+                    "type": "integer",
+                    "default": 256,
+                    "minimum": 1,
+                    "maximum": 512
                 }
             },
             "required": ["indent", "delimiter"],

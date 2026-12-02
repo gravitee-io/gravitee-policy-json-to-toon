@@ -38,12 +38,6 @@ public class JsonToToonPolicy implements HttpPolicy {
     private static final String TEXT_TOON = "text/toon";
     private static final String APPLICATION_JSON = "application/json";
 
-    /**
-     * Maximum indentation level accepted in a TOON document. The TOON decoder recurses once per
-     * indentation level without any limit of its own, so deeper documents could exhaust the thread stack.
-     */
-    static final int MAX_TOON_NESTING_DEPTH = 256;
-
     private final JsonToToonPolicyConfiguration configuration;
 
     public JsonToToonPolicy(JsonToToonPolicyConfiguration configuration) {
@@ -143,7 +137,7 @@ public class JsonToToonPolicy implements HttpPolicy {
                 configuration.isStrict(),
                 configuration.getExpandPaths()
             );
-            checkNestingDepth(content, options.indent());
+            checkNestingDepth(content, options.indent(), configuration.getMaxNestingDepth());
             Object decoded = JToon.decode(content, options);
             if (configuration.isPrettyPrint()) {
                 return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(decoded);
@@ -154,11 +148,13 @@ public class JsonToToonPolicy implements HttpPolicy {
     }
 
     /**
-     * Rejects a TOON document whose indentation goes deeper than {@link #MAX_TOON_NESTING_DEPTH} levels.
+     * Rejects a TOON document whose indentation goes deeper than {@code maxDepth} levels. The TOON decoder
+     * recurses once per indentation level without any limit of its own, so deeper documents could exhaust
+     * the thread stack.
      * The level of a line is computed like the decoder does: leading spaces divided by the indent size.
      * Blank lines are ignored, as the decoder gives them level 0.
      */
-    private static void checkNestingDepth(String toon, int indent) {
+    private static void checkNestingDepth(String toon, int indent, int maxDepth) {
         int indentSize = Math.max(1, indent);
         int leadingSpaces = 0;
         boolean inIndentation = true;
@@ -175,8 +171,8 @@ public class JsonToToonPolicy implements HttpPolicy {
                 inIndentation = false;
                 if (!lineChecked && !Character.isWhitespace(c)) {
                     lineChecked = true;
-                    if (leadingSpaces / indentSize > MAX_TOON_NESTING_DEPTH) {
-                        throw new IllegalArgumentException("TOON nesting depth exceeds " + MAX_TOON_NESTING_DEPTH + " levels");
+                    if (leadingSpaces / indentSize > maxDepth) {
+                        throw new IllegalArgumentException("TOON nesting depth exceeds " + maxDepth + " levels");
                     }
                 }
             }

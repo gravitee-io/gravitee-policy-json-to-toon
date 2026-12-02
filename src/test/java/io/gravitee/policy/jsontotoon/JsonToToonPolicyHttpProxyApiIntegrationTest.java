@@ -199,7 +199,7 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
 
     @Test
     @DeployApi({ "/apis/v4/http-proxy-api.json" })
-    void should_convert_toon_response_at_max_nesting_depth(HttpClient httpClient) throws Exception {
+    void should_convert_toon_response_at_default_max_nesting_depth(HttpClient httpClient) throws Exception {
         wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(nestedToon(256))));
 
         httpClient
@@ -216,11 +216,49 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
 
     @Test
     @DeployApi({ "/apis/v4/http-proxy-api.json" })
-    void should_return_500_when_toon_response_exceeds_max_nesting_depth(HttpClient httpClient) throws Exception {
+    void should_return_500_when_toon_response_exceeds_default_max_nesting_depth(HttpClient httpClient) throws Exception {
         wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(nestedToon(257))));
 
         httpClient
             .rxRequest(HttpMethod.POST, "/http-proxy-api")
+            .flatMap(request -> request.rxSend(Buffer.buffer("{\"hello\":\"world\"}")))
+            .flatMap(response -> {
+                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.INTERNAL_SERVER_ERROR_500);
+                return response.body();
+            })
+            .test()
+            .awaitDone(30, TimeUnit.SECONDS)
+            .assertValue(body -> {
+                assertThat(body.toString()).as("response body").contains("Unable to perform conversion");
+                return true;
+            })
+            .assertNoErrors();
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
+    void should_convert_toon_response_at_configured_max_nesting_depth(HttpClient httpClient) throws Exception {
+        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(nestedToon(10))));
+
+        httpClient
+            .rxRequest(HttpMethod.POST, "/http-proxy-api-max-depth")
+            .flatMap(request -> request.rxSend(Buffer.buffer("{\"hello\":\"world\"}")))
+            .test()
+            .awaitDone(30, TimeUnit.SECONDS)
+            .assertValue(response -> {
+                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.OK_200);
+                return true;
+            })
+            .assertNoErrors();
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
+    void should_return_500_when_toon_response_exceeds_configured_max_nesting_depth(HttpClient httpClient) throws Exception {
+        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(nestedToon(11))));
+
+        httpClient
+            .rxRequest(HttpMethod.POST, "/http-proxy-api-max-depth")
             .flatMap(request -> request.rxSend(Buffer.buffer("{\"hello\":\"world\"}")))
             .flatMap(response -> {
                 assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.INTERNAL_SERVER_ERROR_500);
