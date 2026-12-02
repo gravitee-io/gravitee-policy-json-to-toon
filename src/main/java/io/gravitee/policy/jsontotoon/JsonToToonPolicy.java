@@ -31,13 +31,16 @@ import io.gravitee.gateway.reactive.api.policy.http.HttpPolicy;
 import io.gravitee.policy.jsontotoon.configuration.JsonToToonPolicyConfiguration;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Maybe;
+import java.util.ArrayDeque;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.Map;
 
 public class JsonToToonPolicy implements HttpPolicy {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String TEXT_TOON = "text/toon";
     private static final String APPLICATION_JSON = "application/json";
-
     private final JsonToToonPolicyConfiguration configuration;
 
     public JsonToToonPolicy(JsonToToonPolicyConfiguration configuration) {
@@ -139,6 +142,7 @@ public class JsonToToonPolicy implements HttpPolicy {
             );
             checkNestingDepth(content, options.indent(), configuration.getMaxNestingDepth());
             Object decoded = JToon.decode(content, options);
+            checkDecodedDepth(decoded, configuration.getMaxNestingDepth());
             if (configuration.isPrettyPrint()) {
                 return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(decoded);
             }
@@ -178,4 +182,35 @@ public class JsonToToonPolicy implements HttpPolicy {
             }
         }
     }
+
+    /**
+     * Rejects a decoded value whose objects or arrays are nested deeper than {@code maxDepth} levels, the root
+     * being level 0, which matches the indentation level of their content in the TOON document.
+     * Path expansion turns a dotted key into nested objects without any indentation, so the decoded value can be
+     * deeper than the document's indentation, and the JSON writer recurses once per level.
+     * The walk is iterative so that it cannot exhaust the stack itself.
+     */
+    private static void checkDecodedDepth(Object decoded, int maxDepth) {
+        Deque<Nested> pending = new ArrayDeque<>();
+        pending.push(new Nested(decoded, 0));
+        while (!pending.isEmpty()) {
+            Nested current = pending.pop();
+            Collection<?> children;
+            if (current.value() instanceof Map<?, ?> map) {
+                children = map.values();
+            } else if (current.value() instanceof Collection<?> collection) {
+                children = collection;
+            } else {
+                continue;
+            }
+            if (current.depth() > maxDepth) {
+                throw new IllegalArgumentException("TOON nesting depth exceeds " + maxDepth + " levels");
+            }
+            for (Object child : children) {
+                pending.push(new Nested(child, current.depth() + 1));
+            }
+        }
+    }
+
+    private record Nested(Object value, int depth) {}
 }
