@@ -31,6 +31,8 @@ When converting from JSON to TOON, you can customize the output format using the
 }
 ```
 
+A JSON document nested deeper than `maxNestingDepth` levels (256 by default, which is also the maximum) is rejected with a `JSON_TO_TOON_ERROR` error. Every object and every array counts as one level, as they do on the TOON side.
+
 ### TOON to JSON Conversion
 
 When converting from TOON to JSON, you can control how the data is parsed and formatted:
