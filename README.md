@@ -134,6 +134,20 @@ Strikethrough text indicates that a version is deprecated.
 
 ## Changelog
 
+### [1.1.0](https://github.com/gravitee-io/gravitee-policy-json-to-toon/compare/1.0.2...1.1.0) (2026-12-03)
+
+
+##### Bug Fixes
+
+* bound decoded TOON depth and clamp maxNestingDepth ([9849a25](https://github.com/gravitee-io/gravitee-policy-json-to-toon/commit/9849a253ac6bf81312e5e14401629bd6419838de))
+* cap nesting depth at 256 and cover arrays and the message path ([f817b14](https://github.com/gravitee-io/gravitee-policy-json-to-toon/commit/f817b14962388e15eaad8cac1a98d31ba275bce4))
+* limit TOON nesting depth before decoding ([3e790fe](https://github.com/gravitee-io/gravitee-policy-json-to-toon/commit/3e790fe2cc1091a497afbe484ecdc11b6782c31c))
+
+
+##### Features
+
+* make TOON max nesting depth configurable ([b862c8c](https://github.com/gravitee-io/gravitee-policy-json-to-toon/commit/b862c8cf8edf17168bb629a49ecb846d0479a1c1))
+
 #### [1.0.2](https://github.com/gravitee-io/gravitee-policy-json-to-toon/compare/1.0.1...1.0.2) (2026-05-21)
 
 
