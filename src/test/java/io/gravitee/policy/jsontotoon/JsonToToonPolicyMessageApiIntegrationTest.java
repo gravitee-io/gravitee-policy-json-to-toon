@@ -39,6 +39,7 @@ import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import io.vertx.rxjava3.core.buffer.Buffer;
 import io.vertx.rxjava3.core.http.HttpClient;
+import io.vertx.rxjava3.core.http.HttpClientResponse;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -92,6 +93,23 @@ public class JsonToToonPolicyMessageApiIntegrationTest extends AbstractPolicyTes
                     assertThat(headers.getJsonArray("Content-Type")).hasSize(1).contains("text/toon");
                     assertThat(headers.getJsonArray("Content-Length")).hasSize(1).contains("53");
                 });
+                return true;
+            })
+            .assertNoErrors();
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/message-api-max-depth.json" })
+    void should_interrupt_message_when_toon_exceeds_max_nesting_depth(HttpClient httpClient) {
+        httpClient
+            .rxRequest(HttpMethod.GET, "/message-api-max-depth")
+            .flatMap(request -> request.putHeader(HttpHeaderNames.ACCEPT, MediaType.APPLICATION_JSON).rxSend())
+            .flatMap(HttpClientResponse::body)
+            .map(Buffer::toString)
+            .test()
+            .awaitCount(1)
+            .assertValue(body -> {
+                assertThat(body).as("response body").contains("Unable to perform conversion");
                 return true;
             })
             .assertNoErrors();

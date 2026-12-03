@@ -44,7 +44,7 @@ When converting from TOON to JSON, you can control how the data is parsed and fo
 }
 ```
 
-A TOON document nested deeper than `maxNestingDepth` indentation levels (256 by default) is rejected with a `JSON_TO_TOON_ERROR` error.
+A TOON document nested deeper than `maxNestingDepth` levels (256 by default, which is also the maximum) is rejected with a `JSON_TO_TOON_ERROR` error. The limit applies both to the indentation of the document and to the nesting of the decoded value, so the dotted keys that `expandPaths` turns into nested objects count too. Every object and every array counts as one level.
 
 
 

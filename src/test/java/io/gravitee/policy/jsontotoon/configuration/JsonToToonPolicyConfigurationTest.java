@@ -23,7 +23,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 class JsonToToonPolicyConfigurationTest {
 
     @ParameterizedTest(name = "configured {0}, effective {1}")
-    @CsvSource({ "-5, 1", "0, 1", "1, 1", "256, 256", "512, 512", "513, 512", "2147483647, 512" })
+    @CsvSource({ "-5, 1", "0, 1", "1, 1", "255, 255", "256, 256", "257, 256", "512, 256", "2147483647, 256" })
     void should_clamp_max_nesting_depth_to_the_supported_range(int configured, int effective) {
         var configuration = new JsonToToonPolicyConfiguration();
         configuration.setMaxNestingDepth(configured);

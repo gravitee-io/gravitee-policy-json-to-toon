@@ -1,0 +1,75 @@
+{
+    "id": "my-message-api-max-depth",
+    "name": "my-message-api-max-depth",
+    "gravitee": "4.0.0",
+    "type": "message",
+    "listeners": [
+        {
+            "type": "http",
+            "paths": [
+                {
+                    "path": "/message-api-max-depth"
+                }
+            ],
+            "entrypoints": [
+                {
+                    "type": "http-get",
+                    "configuration": {
+                        "messagesLimitCount": 2,
+                        "messagesLimitDurationMs": 500,
+                        "headersInPayload": true,
+                        "metadataInPayload": true
+                    }
+                }
+            ]
+        }
+    ],
+    "endpointGroups": [
+        {
+            "name": "default",
+            "type": "mock",
+            "endpoints": [
+                {
+                    "name": "default-endpoint",
+                    "type": "mock",
+                    "weight": 1,
+                    "inheritConfiguration": false,
+                    "configuration": {
+                        "messageInterval": 1,
+                        "messageContent": "key:\n  key:\n    key:\n      key:\n        key:\n          key:\n            key:\n              key:\n                key:\n                  key:\n                    key:\n                      value: 1",
+                        "messageCount": 2
+                    }
+                }
+            ]
+        }
+    ],
+    "flows": [
+        {
+            "name": "flow-1",
+            "enabled": true,
+            "selectors": [
+                {
+                    "type": "http",
+                    "path": "/",
+                    "pathOperator": "START_WITH",
+                    "methods": ["POST"]
+                }
+            ],
+            "publish": [],
+            "subscribe": [
+                {
+                    "name": "Toon to Json",
+                    "enabled": true,
+                    "policy": "json-to-toon",
+                    "configuration": {
+                        "conversion": "TOON_TO_JSON",
+                        "maxNestingDepth": 10
+                    }
+                }
+            ]
+        }
+    ],
+    "analytics": {
+        "enabled": false
+    }
+}

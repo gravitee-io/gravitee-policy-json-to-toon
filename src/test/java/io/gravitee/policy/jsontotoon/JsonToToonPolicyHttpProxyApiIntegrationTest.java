@@ -199,78 +199,26 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
 
     @Test
     @DeployApi({ "/apis/v4/http-proxy-api.json" })
-    void should_convert_toon_response_at_default_max_nesting_depth(HttpClient httpClient) throws Exception {
-        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(nestedToon(256))));
-
-        httpClient
-            .rxRequest(HttpMethod.POST, "/http-proxy-api")
-            .flatMap(request -> request.rxSend(Buffer.buffer("{\"hello\":\"world\"}")))
-            .test()
-            .awaitDone(30, TimeUnit.SECONDS)
-            .assertValue(response -> {
-                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.OK_200);
-                return true;
-            })
-            .assertNoErrors();
+    void should_convert_toon_response_at_default_max_nesting_depth(HttpClient httpClient) {
+        assertToonResponseConverted(httpClient, "/http-proxy-api", nestedToon(256));
     }
 
     @Test
     @DeployApi({ "/apis/v4/http-proxy-api.json" })
-    void should_return_500_when_toon_response_exceeds_default_max_nesting_depth(HttpClient httpClient) throws Exception {
-        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(nestedToon(257))));
-
-        httpClient
-            .rxRequest(HttpMethod.POST, "/http-proxy-api")
-            .flatMap(request -> request.rxSend(Buffer.buffer("{\"hello\":\"world\"}")))
-            .flatMap(response -> {
-                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.INTERNAL_SERVER_ERROR_500);
-                return response.body();
-            })
-            .test()
-            .awaitDone(30, TimeUnit.SECONDS)
-            .assertValue(body -> {
-                assertThat(body.toString()).as("response body").contains("Unable to perform conversion");
-                return true;
-            })
-            .assertNoErrors();
+    void should_return_500_when_toon_response_exceeds_default_max_nesting_depth(HttpClient httpClient) {
+        assertToonResponseRejected(httpClient, "/http-proxy-api", nestedToon(257));
     }
 
     @Test
     @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
-    void should_convert_toon_response_at_configured_max_nesting_depth(HttpClient httpClient) throws Exception {
-        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(nestedToon(10))));
-
-        httpClient
-            .rxRequest(HttpMethod.POST, "/http-proxy-api-max-depth")
-            .flatMap(request -> request.rxSend(Buffer.buffer("{\"hello\":\"world\"}")))
-            .test()
-            .awaitDone(30, TimeUnit.SECONDS)
-            .assertValue(response -> {
-                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.OK_200);
-                return true;
-            })
-            .assertNoErrors();
+    void should_convert_toon_response_at_configured_max_nesting_depth(HttpClient httpClient) {
+        assertToonResponseConverted(httpClient, "/http-proxy-api-max-depth", nestedToon(10));
     }
 
     @Test
     @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
-    void should_return_500_when_toon_response_exceeds_configured_max_nesting_depth(HttpClient httpClient) throws Exception {
-        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(nestedToon(11))));
-
-        httpClient
-            .rxRequest(HttpMethod.POST, "/http-proxy-api-max-depth")
-            .flatMap(request -> request.rxSend(Buffer.buffer("{\"hello\":\"world\"}")))
-            .flatMap(response -> {
-                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.INTERNAL_SERVER_ERROR_500);
-                return response.body();
-            })
-            .test()
-            .awaitDone(30, TimeUnit.SECONDS)
-            .assertValue(body -> {
-                assertThat(body.toString()).as("response body").contains("Unable to perform conversion");
-                return true;
-            })
-            .assertNoErrors();
+    void should_return_500_when_toon_response_exceeds_configured_max_nesting_depth(HttpClient httpClient) {
+        assertToonResponseRejected(httpClient, "/http-proxy-api-max-depth", nestedToon(11));
     }
 
     @Test
@@ -322,6 +270,30 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
         var toon = "key:\n  \t" + "  ".repeat(20) + "value: 1\n";
 
         assertToonResponseRejected(httpClient, "/http-proxy-api-max-depth", toon);
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
+    void should_convert_toon_response_with_an_array_at_the_configured_max_nesting_depth(HttpClient httpClient) {
+        assertToonResponseConverted(httpClient, "/http-proxy-api-max-depth", nestedToonWithArray(9));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
+    void should_return_500_when_an_array_is_nested_past_the_configured_max_nesting_depth(HttpClient httpClient) {
+        assertToonResponseRejected(httpClient, "/http-proxy-api-max-depth", nestedToonWithArray(10));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
+    void should_convert_toon_response_with_nested_list_items_at_the_configured_max_nesting_depth(HttpClient httpClient) {
+        assertToonResponseConverted(httpClient, "/http-proxy-api-max-depth", nestedListToon(10));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
+    void should_return_500_when_nested_list_items_exceed_the_configured_max_nesting_depth(HttpClient httpClient) {
+        assertToonResponseRejected(httpClient, "/http-proxy-api-max-depth", nestedListToon(11));
     }
 
     private void assertToonResponseConverted(HttpClient httpClient, String path, String toon) {
@@ -382,5 +354,29 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
      */
     private static String dottedToon(int depth) {
         return "key.".repeat(depth) + "value: 1\n";
+    }
+
+    /**
+     * Builds a TOON document indented by {@code depth} levels whose deepest line holds an inline array, so the
+     * array sits one decoded level below the deepest object: {@code depth + 1}.
+     */
+    private static String nestedToonWithArray(int depth) {
+        var toon = new StringBuilder();
+        for (int level = 0; level < depth; level++) {
+            toon.append("  ".repeat(level)).append("key:\n");
+        }
+        return toon.append("  ".repeat(depth)).append("items[2]: a,b\n").toString();
+    }
+
+    /**
+     * Builds a TOON document of {@code depth} nested single-item lists, so the deepest array sits both at
+     * indentation level {@code depth} and at decoded level {@code depth}.
+     */
+    private static String nestedListToon(int depth) {
+        var toon = new StringBuilder("a[1]:\n");
+        for (int level = 1; level < depth; level++) {
+            toon.append("  ".repeat(level)).append("- [1]:\n");
+        }
+        return toon.append("  ".repeat(depth)).append("- 1\n").toString();
     }
 }
