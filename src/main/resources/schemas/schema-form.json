@@ -48,6 +48,14 @@
                     "description": "Depth to flatten keys",
                     "type": "integer",
                     "default": 1
+                },
+                "maxNestingDepth": {
+                    "title": "Max Nesting Depth",
+                    "description": "Maximum nesting depth of the JSON document, deeper documents are rejected",
+                    "type": "integer",
+                    "default": 256,
+                    "minimum": 1,
+                    "maximum": 256
                 }
             },
             "required": ["indent", "delimiter"],
