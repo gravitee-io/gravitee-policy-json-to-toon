@@ -132,6 +132,7 @@ public class JsonToToonPolicy implements HttpPolicy {
                 configuration.getFlatten(),
                 configuration.getFlattenDepth()
             );
+            checkJsonNestingDepth(content, configuration.getMaxNestingDepth());
             return JToon.encodeJson(content, options);
         } else if (conversion == JsonToToonPolicyConfiguration.Conversion.TOON_TO_JSON) {
             DecodeOptions options = new DecodeOptions(
@@ -149,6 +150,41 @@ public class JsonToToonPolicy implements HttpPolicy {
             return MAPPER.writeValueAsString(decoded);
         }
         return content;
+    }
+
+    /**
+     * Rejects a JSON document whose objects or arrays are nested deeper than {@code maxDepth} levels, the
+     * outermost container being level 0, before the encoder sees it.
+     * The encoder recurses once per level, and the Jackson reader it uses has a limit of its own far above
+     * this one, so a deep enough document exhausts the thread stack during the encode.
+     * Braces and brackets inside strings do not count, escaped quotes included. A malformed document is left
+     * to the encoder, which reports it.
+     */
+    private static void checkJsonNestingDepth(String json, int maxDepth) {
+        int depth = -1;
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+            } else if (c == '"') {
+                inString = true;
+            } else if (c == '{' || c == '[') {
+                depth++;
+                if (depth > maxDepth) {
+                    throw nestingDepthExceeded(maxDepth);
+                }
+            } else if (c == '}' || c == ']') {
+                depth--;
+            }
+        }
     }
 
     /**
@@ -215,7 +251,7 @@ public class JsonToToonPolicy implements HttpPolicy {
     }
 
     private static IllegalArgumentException nestingDepthExceeded(int maxDepth) {
-        return new IllegalArgumentException("TOON nesting depth exceeds " + maxDepth + " levels");
+        return new IllegalArgumentException("Nesting depth exceeds " + maxDepth + " levels");
     }
 
     private record Nested(Object value, int depth) {}

@@ -312,6 +312,79 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
         assertToonResponseRejected(httpClient, "/http-proxy-api-max-depth", nestedListToon(11));
     }
 
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-encode-depth.json" })
+    void should_convert_json_request_at_the_configured_max_nesting_depth(HttpClient httpClient) {
+        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody("hello: world")));
+
+        httpClient
+            .rxRequest(HttpMethod.POST, "/http-proxy-api-encode-depth")
+            .flatMap(request -> request.rxSend(Buffer.buffer(nestedJson(10))))
+            .test()
+            .awaitDone(30, TimeUnit.SECONDS)
+            .assertValue(response -> {
+                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.OK_200);
+                return true;
+            })
+            .assertNoErrors();
+
+        wiremock.verify(1, postRequestedFor(urlPathEqualTo("/endpoint")));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-encode-depth.json" })
+    void should_return_500_when_json_request_exceeds_the_configured_max_nesting_depth(HttpClient httpClient) {
+        assertJsonRequestRejected(httpClient, nestedJson(11));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-encode-depth.json" })
+    void should_not_count_braces_inside_strings_when_bounding_json_depth(HttpClient httpClient) {
+        wiremock.stubFor(post("/endpoint").willReturn(ok().withBody("hello: world")));
+
+        // the braces and brackets live in a string value and in a key, so the document is two levels deep
+        var json = "{\"a{[\":{\"b\":\"{{{{[[[[ \\\" {{{{\"}}";
+
+        httpClient
+            .rxRequest(HttpMethod.POST, "/http-proxy-api-encode-depth")
+            .flatMap(request -> request.rxSend(Buffer.buffer(json)))
+            .test()
+            .awaitDone(30, TimeUnit.SECONDS)
+            .assertValue(response -> {
+                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.OK_200);
+                return true;
+            })
+            .assertNoErrors();
+
+        wiremock.verify(1, postRequestedFor(urlPathEqualTo("/endpoint")));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api-encode-depth.json" })
+    void should_return_500_when_json_request_nests_arrays_past_the_configured_max_nesting_depth(HttpClient httpClient) {
+        // 12 brackets put the deepest array at level 11, one past the configured limit of 10
+        assertJsonRequestRejected(httpClient, "[".repeat(12) + "1" + "]".repeat(12));
+    }
+
+    private void assertJsonRequestRejected(HttpClient httpClient, String json) {
+        httpClient
+            .rxRequest(HttpMethod.POST, "/http-proxy-api-encode-depth")
+            .flatMap(request -> request.rxSend(Buffer.buffer(json)))
+            .flatMap(response -> {
+                assertThat(response.statusCode()).as("response status").isEqualTo(HttpStatusCode.INTERNAL_SERVER_ERROR_500);
+                return response.body();
+            })
+            .test()
+            .awaitDone(30, TimeUnit.SECONDS)
+            .assertValue(body -> {
+                assertThat(body.toString()).as("response body").contains("Unable to perform conversion");
+                return true;
+            })
+            .assertNoErrors();
+
+        wiremock.verify(0, postRequestedFor(urlPathEqualTo("/endpoint")));
+    }
+
     private void assertToonResponseConverted(HttpClient httpClient, String path, String toon) {
         wiremock.stubFor(post("/endpoint").willReturn(ok().withBody(toon)));
 
@@ -362,6 +435,14 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
             toon.append(" ".repeat(level * indent)).append("key:\n");
         }
         return toon.append(" ".repeat(depth * indent)).append("value: 1\n").toString();
+    }
+
+    /**
+     * Builds a JSON document of {@code depth + 1} nested objects, so the deepest one sits at level {@code depth}
+     * like the deepest object of {@link #nestedToon(int)}.
+     */
+    private static String nestedJson(int depth) {
+        return "{\"key\":".repeat(depth) + "{\"value\":1}" + "}".repeat(depth);
     }
 
     /**
