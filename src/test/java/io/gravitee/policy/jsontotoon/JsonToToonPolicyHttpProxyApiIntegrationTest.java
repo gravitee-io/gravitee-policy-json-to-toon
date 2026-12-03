@@ -285,6 +285,22 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
     }
 
     @Test
+    @DeployApi({ "/apis/v4/http-proxy-api.json" })
+    void should_convert_toon_response_with_nested_list_items_at_the_default_max_nesting_depth(HttpClient httpClient) {
+        // list items recurse in the decoder without being counted by jtoon's own limit, so the deepest shape the
+        // default limit accepts has to decode and serialize without exhausting the stack
+        assertToonResponseConverted(httpClient, "/http-proxy-api", nestedListToon(256));
+    }
+
+    @Test
+    @DeployApi({ "/apis/v4/http-proxy-api.json" })
+    void should_convert_toon_response_with_nested_keyed_list_items_at_the_default_max_nesting_depth(HttpClient httpClient) {
+        // keyed list items spend two indentation levels per nesting level, so 128 of them is what the default
+        // limit of 256 allows
+        assertToonResponseConverted(httpClient, "/http-proxy-api", nestedKeyedListToon(128));
+    }
+
+    @Test
     @DeployApi({ "/apis/v4/http-proxy-api-max-depth.json" })
     void should_convert_toon_response_with_nested_list_items_at_the_configured_max_nesting_depth(HttpClient httpClient) {
         assertToonResponseConverted(httpClient, "/http-proxy-api-max-depth", nestedListToon(10));
@@ -378,5 +394,18 @@ public class JsonToToonPolicyHttpProxyApiIntegrationTest extends AbstractPolicyT
             toon.append("  ".repeat(level)).append("- [1]:\n");
         }
         return toon.append("  ".repeat(depth)).append("- 1\n").toString();
+    }
+
+    /**
+     * Builds a TOON document of {@code depth} nested single-item lists of objects, the shape that costs the most
+     * per level: a keyed list item sits two indentation levels below the previous one, so the deepest line is at
+     * indentation level {@code 2 * depth - 1}, and the decoded value is as deep.
+     */
+    private static String nestedKeyedListToon(int depth) {
+        var toon = new StringBuilder("a[1]:\n");
+        for (int level = 1; level < depth; level++) {
+            toon.append("  ".repeat(2 * level - 1)).append("- b[1]:\n");
+        }
+        return toon.append("  ".repeat(2 * depth - 1)).append("- 1\n").toString();
     }
 }
