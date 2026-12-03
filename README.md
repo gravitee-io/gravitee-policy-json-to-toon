@@ -141,6 +141,20 @@ Strikethrough text indicates that a version is deprecated.
 
 ## Changelog
 
+### [2.0.0](https://github.com/gravitee-io/gravitee-policy-json-to-toon/compare/1.2.0...2.0.0) (2026-12-03)
+
+
+* feat!: upgrade jtoon to 3.0.2 and require APIM 4.15 ([3af43f3](https://github.com/gravitee-io/gravitee-policy-json-to-toon/commit/3af43f39ca619fa88b8e0e94270e3fa9919acbf1))
+
+
+##### BREAKING CHANGES
+
+* the policy requires APIM 4.15 or later. The
+lengthMarker option is deprecated and ignored, and TOON array headers
+using a length marker ([#N]) are rejected in strict decoding mode.
+
+APIM-16840
+
 ### [1.2.0](https://github.com/gravitee-io/gravitee-policy-json-to-toon/compare/1.1.0...1.2.0) (2026-12-03)
 
 
