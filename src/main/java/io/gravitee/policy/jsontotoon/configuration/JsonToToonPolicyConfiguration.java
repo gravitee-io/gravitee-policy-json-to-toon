@@ -49,7 +49,7 @@ public class JsonToToonPolicyConfiguration implements PolicyConfiguration {
     private boolean strict = true;
     private PathExpansion expandPaths = PathExpansion.SAFE;
     private boolean prettyPrint = false;
-    private int maxNestingDepth = 256;
+    private int maxNestingDepth = MAX_NESTING_DEPTH_LIMIT;
 
     /**
      * The configured depth, brought back into {@code [1, MAX_NESTING_DEPTH_LIMIT]} for API definitions that
