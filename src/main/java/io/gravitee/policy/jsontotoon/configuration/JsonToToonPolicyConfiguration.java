@@ -29,9 +29,10 @@ import lombok.Setter;
 public class JsonToToonPolicyConfiguration implements PolicyConfiguration {
 
     /**
-     * Upper bound of {@link #maxNestingDepth}, also enforced by the schema.
+     * Upper bound of {@link #maxNestingDepth}, also enforced by the schema. Deeper documents are decoded
+     * recursively, so the limit stays at a depth the decoder survives on the gateway's thread stack.
      */
-    public static final int MAX_NESTING_DEPTH_LIMIT = 512;
+    public static final int MAX_NESTING_DEPTH_LIMIT = 256;
 
     private Conversion conversion = Conversion.NONE;
 

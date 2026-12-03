@@ -176,7 +176,7 @@ public class JsonToToonPolicy implements HttpPolicy {
                 if (!lineChecked && !Character.isWhitespace(c)) {
                     lineChecked = true;
                     if (leadingSpaces / indentSize > maxDepth) {
-                        throw new IllegalArgumentException("TOON nesting depth exceeds " + maxDepth + " levels");
+                        throw nestingDepthExceeded(maxDepth);
                     }
                 }
             }
@@ -185,9 +185,11 @@ public class JsonToToonPolicy implements HttpPolicy {
 
     /**
      * Rejects a decoded value whose objects or arrays are nested deeper than {@code maxDepth} levels, the root
-     * being level 0, which matches the indentation level of their content in the TOON document.
+     * container being level 0.
      * Path expansion turns a dotted key into nested objects without any indentation, so the decoded value can be
      * deeper than the document's indentation, and the JSON writer recurses once per level.
+     * Every object and every array counts as a level, like the writer, so a document whose deepest line holds an
+     * array reaches the limit one indentation level earlier than one made of objects only.
      * The walk is iterative so that it cannot exhaust the stack itself.
      */
     private static void checkDecodedDepth(Object decoded, int maxDepth) {
@@ -204,12 +206,16 @@ public class JsonToToonPolicy implements HttpPolicy {
                 continue;
             }
             if (current.depth() > maxDepth) {
-                throw new IllegalArgumentException("TOON nesting depth exceeds " + maxDepth + " levels");
+                throw nestingDepthExceeded(maxDepth);
             }
             for (Object child : children) {
                 pending.push(new Nested(child, current.depth() + 1));
             }
         }
+    }
+
+    private static IllegalArgumentException nestingDepthExceeded(int maxDepth) {
+        return new IllegalArgumentException("TOON nesting depth exceeds " + maxDepth + " levels");
     }
 
     private record Nested(Object value, int depth) {}
