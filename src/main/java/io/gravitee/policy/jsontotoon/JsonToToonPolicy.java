@@ -228,6 +228,8 @@ public class JsonToToonPolicy implements HttpPolicy {
      * container being level 0.
      * Path expansion turns a dotted key into nested objects without any indentation, so the decoded value can be
      * deeper than the document's indentation, and the JSON writer recurses once per level.
+     * {@link DecodeOptions#maxDepth()} does not replace this check either: jtoon expands a dotted key in a loop,
+     * in {@code KeyDecoder}, without counting the segments, so a single line can carry any depth past it.
      * Every object and every array counts as a level, like the writer, so a document whose deepest line holds an
      * array reaches the limit one indentation level earlier than one made of objects only.
      * The walk is iterative so that it cannot exhaust the stack itself.
